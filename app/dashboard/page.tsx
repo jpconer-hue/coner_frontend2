@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -165,6 +164,22 @@ const getDate = (value: any) => {
 };
 
 // ==========================================
+// GET RECORD ID
+// ==========================================
+
+const getRowId = (row: RowData, resource: Resource) => {
+  return (
+    row[resource.idField] ??
+    row.Category_id ??
+    row.category_id ??
+    row.budget_id ??
+    row.allowance_id ??
+    row.expense_id ??
+    row.savings_id
+  );
+};
+
+// ==========================================
 // MAIN DASHBOARD
 // ==========================================
 
@@ -327,8 +342,24 @@ export default function DashboardPage() {
       values[field.name] = String(value);
     });
 
+    const id = getRowId(row, resource);
+
+    if (
+      id === undefined ||
+      id === null ||
+      !Number.isInteger(Number(id)) ||
+      Number(id) <= 0
+    ) {
+      setError(
+        "Invalid record ID. Please refresh the records and check the API response."
+      );
+      console.error("Cannot update record. Record data:", row);
+      console.error("Expected ID field:", resource.idField);
+      return;
+    }
+
     setFormData(values);
-    setEditingId(Number(row[resource.idField]));
+    setEditingId(Number(id));
     setSelectedRow(null);
     setError("");
     setSuccess("");
@@ -429,14 +460,28 @@ export default function DashboardPage() {
     const resource = getResource(activePage);
     if (!resource) return;
 
-    const id = row[resource.idField];
+    const id = getRowId(row, resource);
+
+    if (
+      id === undefined ||
+      id === null ||
+      !Number.isInteger(Number(id)) ||
+      Number(id) <= 0
+    ) {
+      setError(
+        "Invalid record ID. Please refresh the records and check the API response."
+      );
+      console.error("Cannot read record. Record data:", row);
+      console.error("Expected ID field:", resource.idField);
+      return;
+    }
 
     setError("");
     setSuccess("");
 
     try {
       const result = await apiClient<RowData>(
-        `${getEndpoint(resource)}/${id}`,
+        `${getEndpoint(resource)}/${Number(id)}`,
         {
           method: "GET",
           requiresAuth: true,
@@ -458,10 +503,26 @@ export default function DashboardPage() {
     const resource = getResource(activePage);
     if (!resource) return;
 
-    const id = row[resource.idField];
+    const id = getRowId(row, resource);
+
+    if (
+      id === undefined ||
+      id === null ||
+      !Number.isInteger(Number(id)) ||
+      Number(id) <= 0
+    ) {
+      setError(
+        "Invalid record ID. Please refresh the records and check the API response."
+      );
+      console.error("Cannot delete record. Record data:", row);
+      console.error("Expected ID field:", resource.idField);
+      return;
+    }
+
+    const numericId = Number(id);
 
     const confirmed = window.confirm(
-      `Are you sure you want to delete ${resource.title} #${id}?`
+      `Are you sure you want to delete ${resource.title} #${numericId}?`
     );
 
     if (!confirmed) return;
@@ -471,14 +532,14 @@ export default function DashboardPage() {
 
     try {
       await apiClient(
-        `${getEndpoint(resource)}/${id}`,
+        `${getEndpoint(resource)}/${numericId}`,
         {
           method: "DELETE",
           requiresAuth: true,
         }
       );
 
-      setSuccess(`${resource.title} #${id} deleted successfully.`);
+      setSuccess(`${resource.title} #${numericId} deleted successfully.`);
       setSelectedRow(null);
 
       await fetchResource(resource);
@@ -979,7 +1040,7 @@ export default function DashboardPage() {
                       <CardTitle>Record Details</CardTitle>
                       <CardDescription>
                         {currentResource.title} #
-                        {selectedRow[currentResource.idField]}
+                        {getRowId(selectedRow, currentResource)}
                       </CardDescription>
                     </div>
 
@@ -995,10 +1056,10 @@ export default function DashboardPage() {
                   <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
                       <p className="text-xs text-gray-400">
-                        {currentResource.idField}
+                        ID
                       </p>
                       <p className="font-semibold">
-                        {selectedRow[currentResource.idField]}
+                        {getRowId(selectedRow, currentResource)}
                       </p>
                     </div>
 
@@ -1081,13 +1142,16 @@ export default function DashboardPage() {
                             </td>
                           </tr>
                         ) : (
-                          currentRecords.map((row) => (
+                          currentRecords.map((row, index) => (
                             <tr
-                              key={row[currentResource.idField]}
+                              key={
+                                getRowId(row, currentResource) ??
+                                `${currentResource.key}-${index}`
+                              }
                               className="border-b transition hover:bg-gray-50"
                             >
                               <td className="p-3 font-medium">
-                                {row[currentResource.idField]}
+                                {getRowId(row, currentResource) ?? "-"}
                               </td>
 
                               {currentResource.fields.map((field) => (
